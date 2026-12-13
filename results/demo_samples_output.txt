@@ -1,0 +1,140 @@
+============================================================================
+ASSIGNMENT 2 SAMPLE GENERATED & SORTED RECORDS (n = 10000, seed = 2023231)
+============================================================================
+
+GENERATED UNSORTED DATASET (n = 10000)
+  First 10:
+    [0] Trip{id=7544568866, ts=   98, city=34, fare=1801.13}
+    [1] Trip{id=3309476929, ts=  236, city=38, fare=3442.52}
+    [2] Trip{id=1238481407, ts=    7, city=49, fare=4107.81}
+    [3] Trip{id=9726552198, ts=   20, city=33, fare=1126.31}
+    [4] Trip{id=7027113029, ts=   28, city=23, fare= 294.15}
+    [5] Trip{id=5201413999, ts=   31, city=37, fare=1540.86}
+    [6] Trip{id=6248657535, ts=   33, city=31, fare=3444.75}
+    [7] Trip{id=7354047893, ts=   38, city=23, fare= 910.85}
+    [8] Trip{id=5621612828, ts=   48, city=15, fare=3442.76}
+    [9] Trip{id=7622853422, ts=   60, city=20, fare=4137.53}
+  Last 10:
+    [9990] Trip{id=4835384031, ts=86313, city=26, fare= 910.51}
+    [9991] Trip{id=6491211178, ts=86313, city=50, fare=2589.24}
+    [9992] Trip{id=6996834123, ts=86318, city=20, fare=2467.32}
+    [9993] Trip{id=2680642302, ts=86323, city= 6, fare=2455.73}
+    [9994] Trip{id=9505819869, ts=86325, city= 9, fare=2404.91}
+    [9995] Trip{id=5607757737, ts=86329, city=11, fare=4686.74}
+    [9996] Trip{id=4910946595, ts=86372, city=30, fare=4673.39}
+    [9997] Trip{id=5795382997, ts=86374, city=36, fare= 689.39}
+    [9998] Trip{id=4305360479, ts=86386, city=49, fare=2522.13}
+    [9999] Trip{id=8976925584, ts=86393, city=15, fare=3296.62}
+
+============================================================================
+R1: TRIP LOG (sorted by timestamp via Insertion Sort)
+  is_sorted_by_timestamp = True | integrity = True
+
+R1 Output (n = 10000)
+  First 10:
+    [0] Trip{id=1238481407, ts=    7, city=49, fare=4107.81}
+    [1] Trip{id=9726552198, ts=   20, city=33, fare=1126.31}
+    [2] Trip{id=7027113029, ts=   28, city=23, fare= 294.15}
+    [3] Trip{id=5201413999, ts=   31, city=37, fare=1540.86}
+    [4] Trip{id=6248657535, ts=   33, city=31, fare=3444.75}
+    [5] Trip{id=7354047893, ts=   38, city=23, fare= 910.85}
+    [6] Trip{id=5621612828, ts=   48, city=15, fare=3442.76}
+    [7] Trip{id=7622853422, ts=   60, city=20, fare=4137.53}
+    [8] Trip{id=6720808155, ts=   67, city=49, fare=4675.37}
+    [9] Trip{id=3020203981, ts=   93, city=21, fare= 457.53}
+  Last 10:
+    [9990] Trip{id=4835384031, ts=86313, city=26, fare= 910.51}
+    [9991] Trip{id=6491211178, ts=86313, city=50, fare=2589.24}
+    [9992] Trip{id=6996834123, ts=86318, city=20, fare=2467.32}
+    [9993] Trip{id=2680642302, ts=86323, city= 6, fare=2455.73}
+    [9994] Trip{id=9505819869, ts=86325, city= 9, fare=2404.91}
+    [9995] Trip{id=5607757737, ts=86329, city=11, fare=4686.74}
+    [9996] Trip{id=4910946595, ts=86372, city=30, fare=4673.39}
+    [9997] Trip{id=5795382997, ts=86374, city=36, fare= 689.39}
+    [9998] Trip{id=4305360479, ts=86386, city=49, fare=2522.13}
+    [9999] Trip{id=8976925584, ts=86393, city=15, fare=3296.62}
+
+============================================================================
+R2: CITY REPORT (sorted by city_code via Counting Sort; input = R1)
+  is_sorted_by_city_then_timestamp = True | integrity = True
+
+R2 Output (n = 10000)
+  First 10:
+    [0] Trip{id=7330463136, ts=  232, city= 1, fare=1821.19}
+    [1] Trip{id=8923692938, ts= 3516, city= 1, fare=1750.11}
+    [2] Trip{id=5447599937, ts= 3620, city= 1, fare= 431.02}
+    [3] Trip{id=6930982474, ts= 3621, city= 1, fare=1690.82}
+    [4] Trip{id=7326795432, ts= 3632, city= 1, fare=2239.84}
+    [5] Trip{id=5831229841, ts= 3689, city= 1, fare=3995.96}
+    [6] Trip{id=4498475730, ts= 3757, city= 1, fare=1330.60}
+    [7] Trip{id=1356113752, ts= 3991, city= 1, fare=1029.11}
+    [8] Trip{id=2124778263, ts= 4397, city= 1, fare=3854.17}
+    [9] Trip{id=8151389985, ts= 4569, city= 1, fare=2563.34}
+  Last 10:
+    [9990] Trip{id=3962190753, ts=83563, city=50, fare=1628.52}
+    [9991] Trip{id=5230198306, ts=83792, city=50, fare=1557.82}
+    [9992] Trip{id=3555447212, ts=83971, city=50, fare=3211.41}
+    [9993] Trip{id=8266409691, ts=84266, city=50, fare= 461.05}
+    [9994] Trip{id=7359127666, ts=84865, city=50, fare=1564.75}
+    [9995] Trip{id=4148431094, ts=85221, city=50, fare= 367.31}
+    [9996] Trip{id=8035391630, ts=85761, city=50, fare=1053.91}
+    [9997] Trip{id=3040274685, ts=85806, city=50, fare=2660.22}
+    [9998] Trip{id=3409467909, ts=85904, city=50, fare=4831.74}
+    [9999] Trip{id=6491211178, ts=86313, city=50, fare=2589.24}
+
+============================================================================
+R3: PRICING REPORT (sorted by fare via LSD Radix Sort on paisas)
+  is_sorted_by_fare = True | integrity = True
+
+R3 Output (n = 10000)
+  First 10:
+    [0] Trip{id=1784794869, ts=38172, city=30, fare= 150.58}
+    [1] Trip{id=8829972398, ts=71194, city=46, fare= 150.71}
+    [2] Trip{id=4702172646, ts=33419, city= 3, fare= 150.75}
+    [3] Trip{id=4525828921, ts=14066, city=27, fare= 151.01}
+    [4] Trip{id=3199117528, ts=28964, city=18, fare= 152.65}
+    [5] Trip{id=6315925331, ts=73447, city=16, fare= 152.95}
+    [6] Trip{id=4628205724, ts= 2375, city=20, fare= 153.73}
+    [7] Trip{id=1214331560, ts=83164, city=32, fare= 153.92}
+    [8] Trip{id=2421251549, ts=35376, city=14, fare= 155.03}
+    [9] Trip{id=7793517974, ts=24642, city= 6, fare= 155.19}
+  Last 10:
+    [9990] Trip{id=5625309155, ts= 8583, city=28, fare=4994.19}
+    [9991] Trip{id=8528456406, ts=74979, city=19, fare=4994.83}
+    [9992] Trip{id=9123555192, ts=79889, city=13, fare=4995.33}
+    [9993] Trip{id=6722055979, ts=47525, city=21, fare=4996.06}
+    [9994] Trip{id=6347666215, ts=26027, city=41, fare=4996.08}
+    [9995] Trip{id=6501743153, ts=11682, city=49, fare=4998.04}
+    [9996] Trip{id=6196544130, ts=53523, city=42, fare=4998.54}
+    [9997] Trip{id=1177820092, ts=32950, city=43, fare=4998.86}
+    [9998] Trip{id=8104826824, ts=67294, city=39, fare=4999.02}
+    [9999] Trip{id=7041986031, ts=69150, city=20, fare=4999.33}
+
+============================================================================
+R4: AUDIT REPORT (sorted by trip_id via LSD Radix Sort)
+  is_sorted_by_trip_id = True | integrity = True
+
+R4 Output (n = 10000)
+  First 10:
+    [0] Trip{id=1000379134, ts=80754, city= 1, fare=2914.46}
+    [1] Trip{id=1000626651, ts= 5110, city=29, fare=3794.36}
+    [2] Trip{id=1003104087, ts=26505, city=23, fare=2527.43}
+    [3] Trip{id=1004357142, ts=40762, city=37, fare=3471.62}
+    [4] Trip{id=1006768838, ts=29603, city=39, fare=1281.18}
+    [5] Trip{id=1008017517, ts=81449, city= 6, fare= 450.84}
+    [6] Trip{id=1008638404, ts=36046, city=10, fare=1946.17}
+    [7] Trip{id=1011741412, ts=71074, city=22, fare=4510.52}
+    [8] Trip{id=1013621967, ts=43257, city=24, fare=2012.93}
+    [9] Trip{id=1014725404, ts=58010, city=39, fare=4830.15}
+  Last 10:
+    [9990] Trip{id=9990016614, ts=70981, city=13, fare=1694.95}
+    [9991] Trip{id=9990157489, ts=81514, city=49, fare=4791.02}
+    [9992] Trip{id=9990481078, ts=50723, city= 9, fare= 452.54}
+    [9993] Trip{id=9990554418, ts=44705, city=27, fare=4511.03}
+    [9994] Trip{id=9992397898, ts=38792, city= 1, fare=4313.23}
+    [9995] Trip{id=9993491072, ts=41036, city= 6, fare=2010.19}
+    [9996] Trip{id=9994349848, ts=80613, city=40, fare=3842.54}
+    [9997] Trip{id=9994694717, ts= 5905, city=46, fare=4384.26}
+    [9998] Trip{id=9997510192, ts=51050, city=40, fare=1008.47}
+    [9999] Trip{id=9998470863, ts=71083, city= 2, fare=4571.28}
+
