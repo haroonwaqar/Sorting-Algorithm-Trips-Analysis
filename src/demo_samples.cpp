@@ -65,20 +65,20 @@ int main() {
         << " | integrity = " << (verify_record_integrity(r1, r2) ? "True" : "False") << "\n\n";
     append_head_tail(out, "R2 Output", r2, 10);
 
-    // R3: Pricing report (LSD Radix Sort on fare scaled to paisas)
+    // R3: Pricing report (Counting Sort on fare scaled to paisas)
     std::vector<Trip> r3 = raw;
-    radix_sort(r3, ReportKey::FARE, NO_LIMIT);
+    counting_sort(r3, ReportKey::FARE, NO_LIMIT);
     out << sep << "\n";
-    out << "R3: PRICING REPORT (sorted by fare via LSD Radix Sort on paisas)\n";
+    out << "R3: PRICING REPORT (sorted by fare via Counting Sort on paisas)\n";
     out << "  is_sorted_by_fare = " << (is_sorted_by_fare(r3) ? "True" : "False")
         << " | integrity = " << (verify_record_integrity(raw, r3) ? "True" : "False") << "\n\n";
     append_head_tail(out, "R3 Output", r3, 10);
 
-    // R4: Audit report (Radix Sort on trip_id)
+    // R4: Audit report (Flat-Array Bucket Sort on trip_id)
     std::vector<Trip> r4 = raw;
-    radix_sort(r4, ReportKey::TRIP_ID, NO_LIMIT);
+    bucket_sort_flat(r4, ReportKey::TRIP_ID, NO_LIMIT);
     out << sep << "\n";
-    out << "R4: AUDIT REPORT (sorted by trip_id via LSD Radix Sort)\n";
+    out << "R4: AUDIT REPORT (sorted by trip_id via Flat-Array Bucket Sort)\n";
     out << "  is_sorted_by_trip_id = " << (is_sorted_by_trip_id(r4) ? "True" : "False")
         << " | integrity = " << (verify_record_integrity(raw, r4) ? "True" : "False") << "\n\n";
     append_head_tail(out, "R4 Output", r4, 10);

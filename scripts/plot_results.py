@@ -22,11 +22,12 @@ REPORTS = [
     ("R4", "R4: Audit Report (Sorted by trip_id)", "r4_audit_report_plot.png"),
 ]
 
-MARKERS = ["o", "s", "^", "D", "v", "P"]
+MARKERS = ["o", "s", "^", "D", "v", "P", "*"]
+DNF_MS = 300000.0  # 300 seconds = 300,000 ms timeout limit
 
 
 def load_results(csv_path):
-    """Returns {report_id: {algo_name: [(size, avg_ms), ...]}}; DNF rows are skipped."""
+    """Returns {report_id: {algo_name: {"ok": [(size, ms)], "dnf": [size]}}}."""
     data = {rep_id: {} for rep_id, _, _ in REPORTS}
     with open(csv_path, newline="", encoding="utf-8") as f:
         reader = csv.DictReader(f)
@@ -36,12 +37,12 @@ def load_results(csv_path):
             size = int(row["Size"])
             if rep not in data:
                 continue
-            data[rep].setdefault(algo, [])
+            entry = data[rep].setdefault(algo, {"ok": [], "dnf": []})
             try:
                 ms = float(row["AvgMs"])
-                data[rep][algo].append((size, ms))
+                entry["ok"].append((size, ms))
             except ValueError:
-                pass  # Skip "DNF"
+                entry["dnf"].append(size)
     return data
 
 
@@ -54,21 +55,69 @@ def main():
     data = load_results(csv_path)
 
     for rep_id, title, filename in REPORTS:
-        plt.figure(figsize=(9, 6))
+        plt.figure(figsize=(9.5, 6.2))
         algos = data.get(rep_id, {})
-        for idx, (algo, points) in enumerate(algos.items()):
-            if not points:
+        has_dnf = False
+
+        for idx, (algo, entry) in enumerate(algos.items()):
+            points = sorted(entry["ok"], key=lambda p: p[0])
+            dnfs = sorted(entry["dnf"])
+            if not points and not dnfs:
                 continue
-            points.sort(key=lambda p: p[0])
+
             xs = [p[0] for p in points]
             ys = [p[1] for p in points]
-            plt.plot(
+            line = plt.plot(
                 xs,
                 ys,
                 marker=MARKERS[idx % len(MARKERS)],
                 linewidth=2,
                 markersize=7,
                 label=algo,
+            )
+            color = line[0].get_color()
+
+            if dnfs:
+                has_dnf = True
+                first_dnf = dnfs[0]
+                if points:
+                    plt.plot(
+                        [xs[-1], first_dnf],
+                        [ys[-1], DNF_MS],
+                        linestyle="--",
+                        linewidth=1.6,
+                        color=color,
+                        alpha=0.8,
+                    )
+                plt.scatter(
+                    [first_dnf],
+                    [DNF_MS],
+                    marker="x",
+                    s=110,
+                    linewidths=2.5,
+                    color="crimson",
+                    zorder=6,
+                    label=f"{algo} DNF (>300 s)",
+                )
+                plt.annotate(
+                    f"{algo}: DNF (>300 s)",
+                    xy=(first_dnf, DNF_MS),
+                    xytext=(-130, -24),
+                    textcoords="offset points",
+                    fontsize=9,
+                    fontweight="bold",
+                    color="crimson",
+                    arrowprops=dict(arrowstyle="->", color="crimson", lw=1.2),
+                )
+
+        if has_dnf:
+            plt.axhline(
+                DNF_MS,
+                color="crimson",
+                linestyle=":",
+                linewidth=1.3,
+                alpha=0.75,
+                label="300 s timeout threshold",
             )
 
         plt.xscale("log")
@@ -77,7 +126,7 @@ def main():
         plt.ylabel("Average Execution Time in ms (log scale)")
         plt.title(title)
         plt.grid(True, which="both", linestyle="--", alpha=0.5)
-        plt.legend()
+        plt.legend(fontsize=8.5)
         plt.tight_layout()
 
         out_path = os.path.join(args.out, filename)

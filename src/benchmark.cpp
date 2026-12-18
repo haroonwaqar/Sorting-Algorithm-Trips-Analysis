@@ -5,6 +5,7 @@
 #include <sys/utsname.h>
 #endif
 
+#include <algorithm>
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
@@ -41,6 +42,7 @@ struct ReportSpec {
 
 struct CellResult {
     std::string avg_ms_str;  // e.g. "12.3456" or "DNF"
+    double avg_ms = -1.0;    // negative when DNF
     size_t extra_bytes = 0;
     bool stable = false;
     bool verified = false;
@@ -107,16 +109,22 @@ static std::vector<ReportSpec> build_report_specs() {
              [](const std::vector<Trip>& A) { return insertion_sort_extra_bytes(A.size()); }},
         }};
 
-    // R3: Pricing report (fare)
+    // R3: Pricing report (fare): includes Counting on paisas, Bucket (Vec), and Bucket (Flat)
     ReportSpec r3{
         "R3", "R3: Pricing Report (fare)", false, is_sorted_by_fare,
         {
-            {"Bucket", true,
-             [](std::vector<Trip>& A, Clock::time_point d) { bucket_sort_fare(A, d); },
-             [](const std::vector<Trip>& A) { return measure_bucket_sort_extra_bytes(A); }},
+            {"Counting", true,
+             [](std::vector<Trip>& A, Clock::time_point d) { counting_sort(A, ReportKey::FARE, d); },
+             [](const std::vector<Trip>& A) { return counting_sort_extra_bytes(A.size(), ReportKey::FARE); }},
             {"Radix", true,
              [](std::vector<Trip>& A, Clock::time_point d) { radix_sort(A, ReportKey::FARE, d); },
              [](const std::vector<Trip>& A) { return radix_sort_extra_bytes(A.size()); }},
+            {"Bucket (Flat)", true,
+             [](std::vector<Trip>& A, Clock::time_point d) { bucket_sort_flat(A, ReportKey::FARE, d); },
+             [](const std::vector<Trip>& A) { return bucket_flat_extra_bytes(A.size()); }},
+            {"Bucket (Vec)", true,
+             [](std::vector<Trip>& A, Clock::time_point d) { bucket_sort_vec(A, ReportKey::FARE, d); },
+             [](const std::vector<Trip>& A) { return measure_bucket_vec_extra_bytes(A, ReportKey::FARE); }},
             {"Quick", false,
              [](std::vector<Trip>& A, Clock::time_point d) { quick_sort(A, ReportKey::FARE, d); },
              [](const std::vector<Trip>& A) { return quick_sort_extra_bytes(A.size(), false); }},
@@ -128,13 +136,19 @@ static std::vector<ReportSpec> build_report_specs() {
              [](const std::vector<Trip>& A) { return heap_sort_extra_bytes(A.size()); }},
         }};
 
-    // R4: Audit report (trip_id)
+    // R4: Audit report (trip_id): includes Bucket (Vec) and Bucket (Flat)
     ReportSpec r4{
         "R4", "R4: Audit Report (trip_id)", false, is_sorted_by_trip_id,
         {
             {"Radix", true,
              [](std::vector<Trip>& A, Clock::time_point d) { radix_sort(A, ReportKey::TRIP_ID, d); },
              [](const std::vector<Trip>& A) { return radix_sort_extra_bytes(A.size()); }},
+            {"Bucket (Flat)", true,
+             [](std::vector<Trip>& A, Clock::time_point d) { bucket_sort_flat(A, ReportKey::TRIP_ID, d); },
+             [](const std::vector<Trip>& A) { return bucket_flat_extra_bytes(A.size()); }},
+            {"Bucket (Vec)", true,
+             [](std::vector<Trip>& A, Clock::time_point d) { bucket_sort_vec(A, ReportKey::TRIP_ID, d); },
+             [](const std::vector<Trip>& A) { return measure_bucket_vec_extra_bytes(A, ReportKey::TRIP_ID); }},
             {"Quick", false,
              [](std::vector<Trip>& A, Clock::time_point d) { quick_sort(A, ReportKey::TRIP_ID, d); },
              [](const std::vector<Trip>& A) { return quick_sort_extra_bytes(A.size(), false); }},
@@ -149,7 +163,7 @@ static std::vector<ReportSpec> build_report_specs() {
     return {r1, r2, r3, r4};
 }
 
-static std::string format_mb(size_t bytes) {
+static std::string format_mib(size_t bytes) {
     std::ostringstream oss;
     oss << std::fixed << std::setprecision(4) << (static_cast<double>(bytes) / (1024.0 * 1024.0));
     return oss.str();
@@ -160,7 +174,7 @@ static void save_csv(const std::string& out_dir,
                      const std::vector<int>& sizes,
                      const std::map<std::string, std::map<int, std::map<std::string, CellResult>>>& table) {
     std::ofstream f(out_dir + "/results.csv");
-    f << "Report,Size,Algorithm,AvgMs,ExtraBytes,ExtraMB,Stable,Verified\n";
+    f << "Report,Size,Algorithm,AvgMs,ExtraBytes,ExtraMiB,Stable,Verified\n";
     for (const auto& rep : reports) {
         for (int n : sizes) {
             for (const auto& algo : rep.algos) {
@@ -172,7 +186,7 @@ static void save_csv(const std::string& out_dir,
                 if (it_a == it_n->second.end()) continue;
                 const CellResult& c = it_a->second;
                 f << rep.id << "," << n << "," << algo.name << "," << c.avg_ms_str << ","
-                  << c.extra_bytes << "," << format_mb(c.extra_bytes) << ","
+                  << c.extra_bytes << "," << format_mib(c.extra_bytes) << ","
                   << (c.stable ? "Yes" : "No") << "," << (c.verified ? "True" : "False") << "\n";
             }
         }
@@ -199,7 +213,7 @@ static void save_markdown_tables(const std::string& out_dir,
             out << "\n";
         }
 
-        out << "\n#### " << rep.id << " Extra Memory Used (MB beyond input array)\n\n";
+        out << "\n#### " << rep.id << " Extra Memory Used (MiB beyond input array)\n\n";
         out << "| Records (n) |";
         for (const auto& algo : rep.algos) out << " " << algo.name << " |";
         out << "\n|---|";
@@ -208,12 +222,195 @@ static void save_markdown_tables(const std::string& out_dir,
         for (int n : sizes) {
             out << "| " << n << " |";
             for (const auto& algo : rep.algos) {
-                out << " " << format_mb(table.at(rep.id).at(n).at(algo.name).extra_bytes) << " MB |";
+                out << " " << format_mib(table.at(rep.id).at(n).at(algo.name).extra_bytes) << " MiB |";
             }
             out << "\n";
         }
     }
     std::ofstream(out_dir + "/tables.md") << out.str();
+}
+
+static CellResult run_single_benchmark_cell(const std::string& label,
+                                            const std::vector<std::vector<Trip>>& inputs,
+                                            const AlgoSpec& algo,
+                                            const std::function<bool(const std::vector<Trip>&)>& verify_fn,
+                                            int trials,
+                                            double timeout_seconds,
+                                            std::ofstream& log) {
+    size_t extra_bytes = algo.extra_bytes_fn(inputs[0]);
+    bool dnf = false;
+    try {
+        std::vector<Trip> warmup = inputs[0];
+        auto dl = Clock::now() + std::chrono::duration_cast<Clock::duration>(
+                                     std::chrono::duration<double>(timeout_seconds));
+        algo.sort_fn(warmup, dl);
+    } catch (const TimeoutError&) {
+        dnf = true;
+    }
+
+    double total_ms = 0.0;
+    bool all_verified = true;
+    for (int t = 0; t < trials && !dnf; ++t) {
+        std::vector<Trip> work = inputs[t];
+        auto t0 = Clock::now();
+        auto dl = t0 + std::chrono::duration_cast<Clock::duration>(
+                           std::chrono::duration<double>(timeout_seconds));
+        try {
+            algo.sort_fn(work, dl);
+        } catch (const TimeoutError&) {
+            dnf = true;
+            break;
+        }
+        auto t1 = Clock::now();
+        total_ms += std::chrono::duration<double, std::milli>(t1 - t0).count();
+
+        bool ok_sort = verify_fn(work);
+        bool ok_int = verify_record_integrity(inputs[t], work);
+        bool ok = ok_sort && ok_int;
+        log << label << " trial " << (t + 1)
+            << ": sorted=" << (ok_sort ? "True" : "False")
+            << ", integrity=" << (ok_int ? "True" : "False") << "\n";
+        if (!ok) {
+            std::cerr << "ERROR: Verification failed for " << label << "!\n";
+            std::exit(1);
+        }
+    }
+
+    if (dnf) {
+        log << label << ": DNF\n";
+        std::cout << "  " << std::left << std::setw(14) << algo.name << " DNF\n";
+        return {"DNF", -1.0, extra_bytes, algo.stable, false};
+    }
+
+    double avg_ms = total_ms / trials;
+    std::ostringstream ms_ss;
+    ms_ss << std::fixed << std::setprecision(4) << avg_ms;
+    std::cout << "  " << std::left << std::setw(14) << algo.name
+              << std::right << std::setw(12) << ms_ss.str() << " ms"
+              << " | extra=" << std::setw(8) << format_mib(extra_bytes) << " MiB"
+              << " | verified=True\n";
+    return {ms_ss.str(), avg_ms, extra_bytes, algo.stable, all_verified};
+}
+
+static void run_extra_experiments(const std::string& out_dir,
+                                  const std::vector<ReportSpec>& reports,
+                                  const std::map<std::string, std::map<int, std::map<std::string, CellResult>>>& main_results,
+                                  uint32_t seed,
+                                  int trials,
+                                  double timeout_seconds,
+                                  std::ofstream& log) {
+    constexpr int N_1M = 1000000;
+    std::cout << "\n==========================================================\n";
+    std::cout << "Running Extra Experiments (A4 What-If Case 1, A5 Pipeline Totals, A6 R1 Robustness)...\n";
+
+    // --- A4: What-If Case 1 (city_code uniform in 1..1,000,000 at n = 1,000,000; input = R1) ---
+    std::vector<std::vector<Trip>> wi_inputs(trials);
+    for (int t = 0; t < trials; ++t) {
+        wi_inputs[t] = generate_trips_custom(N_1M, seed + 100U + static_cast<uint32_t>(t), 1000000, 100);
+        insertion_sort(wi_inputs[t], ReportKey::TIMESTAMP, Clock::time_point::max());
+    }
+
+    AlgoSpec wi_counting{
+        "Counting (k=10^6)", true,
+        [](std::vector<Trip>& A, Clock::time_point d) {
+            counting_sort_range(A, ReportKey::CITY_CODE, 1, 1000000, d);
+        },
+        [](const std::vector<Trip>& A) {
+            return counting_sort_range_extra_bytes(A.size(), 1, 1000000);
+        }};
+    AlgoSpec wi_radix{
+        "Radix (3-pass)", true,
+        [](std::vector<Trip>& A, Clock::time_point d) { radix_sort(A, ReportKey::CITY_CODE, d); },
+        [](const std::vector<Trip>& A) { return radix_sort_extra_bytes(A.size()); }};
+
+    std::cout << "\n--- Extra A4: What-If Case 1 (city_code 1..1,000,000, n = 1,000,000) ---\n";
+    CellResult wi_c_res = run_single_benchmark_cell("WhatIf1 n=1000000 Counting", wi_inputs, wi_counting,
+                                                    is_sorted_by_city_then_timestamp, trials, timeout_seconds, log);
+    CellResult wi_r_res = run_single_benchmark_cell("WhatIf1 n=1000000 Radix", wi_inputs, wi_radix,
+                                                    is_sorted_by_city_then_timestamp, trials, timeout_seconds, log);
+
+    // --- A6: R1 Robustness (late records move up to 1,000 positions at n = 1,000,000) ---
+    std::vector<std::vector<Trip>> rob_inputs(trials);
+    for (int t = 0; t < trials; ++t) {
+        rob_inputs[t] = generate_trips_custom(N_1M, seed + 200U + static_cast<uint32_t>(t), 50, 1000);
+    }
+
+    AlgoSpec rob_insertion{
+        "Insertion", true,
+        [](std::vector<Trip>& A, Clock::time_point d) { insertion_sort(A, ReportKey::TIMESTAMP, d); },
+        [](const std::vector<Trip>& A) { return insertion_sort_extra_bytes(A.size()); }};
+    AlgoSpec rob_counting{
+        "Counting", true,
+        [](std::vector<Trip>& A, Clock::time_point d) { counting_sort(A, ReportKey::TIMESTAMP, d); },
+        [](const std::vector<Trip>& A) { return counting_sort_extra_bytes(A.size(), ReportKey::TIMESTAMP); }};
+
+    std::cout << "\n--- Extra A6: R1 Robustness (late records up to 1,000 positions, n = 1,000,000) ---\n";
+    CellResult rob_i_res = run_single_benchmark_cell("R1_Hard1000 n=1000000 Insertion", rob_inputs, rob_insertion,
+                                                     is_sorted_by_timestamp, trials, timeout_seconds, log);
+    CellResult rob_c_res = run_single_benchmark_cell("R1_Hard1000 n=1000000 Counting", rob_inputs, rob_counting,
+                                                     is_sorted_by_timestamp, trials, timeout_seconds, log);
+
+    // --- A5: Single-algorithm vs tailored pipeline comparison at n = 1,000,000 ---
+    auto best_for_report = [&](const std::string& rep_id) {
+        std::string best_name;
+        double best_ms = 1e18;
+        for (const auto& rep : reports) {
+            if (rep.id != rep_id) continue;
+            for (const auto& algo : rep.algos) {
+                const CellResult& c = main_results.at(rep_id).at(N_1M).at(algo.name);
+                if (c.avg_ms >= 0.0 && c.avg_ms < best_ms) {
+                    best_ms = c.avg_ms;
+                    best_name = algo.name;
+                }
+            }
+        }
+        return std::make_pair(best_name, best_ms);
+    };
+
+    auto b1 = best_for_report("R1");
+    auto b2 = best_for_report("R2");
+    auto b3 = best_for_report("R3");
+    auto b4 = best_for_report("R4");
+    double tailored_total = b1.second + b2.second + b3.second + b4.second;
+
+    double radix_r1 = main_results.at("R1").at(N_1M).at("Radix").avg_ms;
+    double radix_r2 = main_results.at("R2").at(N_1M).at("Radix").avg_ms;
+    double radix_r3 = main_results.at("R3").at(N_1M).at("Radix").avg_ms;
+    double radix_r4 = main_results.at("R4").at(N_1M).at("Radix").avg_ms;
+    double radix_total = radix_r1 + radix_r2 + radix_r3 + radix_r4;
+
+    double merge_r1 = main_results.at("R1").at(N_1M).at("Merge").avg_ms;
+    double merge_r2 = main_results.at("R2").at(N_1M).at("Merge").avg_ms;
+    double merge_r3 = main_results.at("R3").at(N_1M).at("Merge").avg_ms;
+    double merge_r4 = main_results.at("R4").at(N_1M).at("Merge").avg_ms;
+    double merge_total = merge_r1 + merge_r2 + merge_r3 + merge_r4;
+
+    std::ostringstream extra_md;
+    extra_md << std::fixed << std::setprecision(4);
+    extra_md << "## A4. What-If Case 1 Experiment (`city_code` in `1..1,000,000`, `n = 1,000,000`, input = R1)\n\n";
+    extra_md << "| Algorithm | Avg Time (ms) | Extra Memory (MiB) | Stable? | Verified |\n";
+    extra_md << "|---|---:|---:|---|---|\n";
+    extra_md << "| Counting Sort (k = 1,000,000) | " << wi_c_res.avg_ms_str << " | " << format_mib(wi_c_res.extra_bytes) << " MiB | Yes | " << (wi_c_res.verified ? "True" : "False") << " |\n";
+    extra_md << "| LSD Radix Sort (3-pass base 256) | " << wi_r_res.avg_ms_str << " | " << format_mib(wi_r_res.extra_bytes) << " MiB | Yes | " << (wi_r_res.verified ? "True" : "False") << " |\n\n";
+
+    extra_md << "## A5. Total Time at `n = 1,000,000` for `R1 + R2 + R3 + R4`\n\n";
+    extra_md << "| Strategy | R1 (ms) | R2 (ms) | R3 (ms) | R4 (ms) | Total (ms) |\n";
+    extra_md << "|---|---:|---:|---:|---:|---:|\n";
+    extra_md << "| Tailored Pipeline (" << b1.first << " / " << b2.first << " / " << b3.first << " / " << b4.first << ") | "
+             << b1.second << " | " << b2.second << " | " << b3.second << " | " << b4.second << " | " << tailored_total << " |\n";
+    extra_md << "| Single Algorithm: LSD Radix Sort | "
+             << radix_r1 << " | " << radix_r2 << " | " << radix_r3 << " | " << radix_r4 << " | " << radix_total << " |\n";
+    extra_md << "| Single Algorithm: Merge Sort | "
+             << merge_r1 << " | " << merge_r2 << " | " << merge_r3 << " | " << merge_r4 << " | " << merge_total << " |\n\n";
+
+    extra_md << "## A6. R1 Robustness Stress Test (1% late records up to 1,000 positions, `n = 1,000,000`)\n\n";
+    extra_md << "| Algorithm | Avg Time (ms) | Extra Memory (MiB) | Stable? | Verified |\n";
+    extra_md << "|---|---:|---:|---|---|\n";
+    extra_md << "| Insertion Sort | " << rob_i_res.avg_ms_str << " | " << format_mib(rob_i_res.extra_bytes) << " MiB | Yes | " << (rob_i_res.verified ? "True" : "False") << " |\n";
+    extra_md << "| Counting Sort (k = 86,400) | " << rob_c_res.avg_ms_str << " | " << format_mib(rob_c_res.extra_bytes) << " MiB | Yes | " << (rob_c_res.verified ? "True" : "False") << " |\n";
+
+    std::ofstream(out_dir + "/extra_experiments.md") << extra_md.str();
+    std::cout << "\n" << extra_md.str();
 }
 
 int main(int argc, char* argv[]) {
@@ -281,67 +478,16 @@ int main(int argc, char* argv[]) {
 
                 size_t extra_bytes = algo.extra_bytes_fn(inputs[0]);
                 if (previously_dnf) {
-                    results[rep.id][n][algo.name] = {"DNF", extra_bytes, algo.stable, false};
+                    results[rep.id][n][algo.name] = {"DNF", -1.0, extra_bytes, algo.stable, false};
                     log << rep.id << " n=" << n << " " << algo.name << ": DNF (skipped after smaller DNF)\n";
-                    std::cout << "  " << std::left << std::setw(11) << algo.name
+                    std::cout << "  " << std::left << std::setw(14) << algo.name
                               << " DNF (skipped after smaller DNF)\n";
                     continue;
                 }
 
-                // Untimed warm-up run
-                bool dnf = false;
-                try {
-                    std::vector<Trip> warmup = inputs[0];
-                    auto dl = Clock::now() + std::chrono::duration_cast<Clock::duration>(
-                                                 std::chrono::duration<double>(timeout_seconds));
-                    algo.sort_fn(warmup, dl);
-                } catch (const TimeoutError&) {
-                    dnf = true;
-                }
-
-                double total_ms = 0.0;
-                bool all_verified = true;
-                for (int t = 0; t < trials && !dnf; ++t) {
-                    std::vector<Trip> work = inputs[t];
-                    auto t0 = Clock::now();
-                    auto dl = t0 + std::chrono::duration_cast<Clock::duration>(
-                                       std::chrono::duration<double>(timeout_seconds));
-                    try {
-                        algo.sort_fn(work, dl);
-                    } catch (const TimeoutError&) {
-                        dnf = true;
-                        break;
-                    }
-                    auto t1 = Clock::now();
-                    total_ms += std::chrono::duration<double, std::milli>(t1 - t0).count();
-
-                    bool ok_sort = rep.verify_fn(work);
-                    bool ok_int = verify_record_integrity(inputs[t], work);
-                    bool ok = ok_sort && ok_int;
-                    log << rep.id << " n=" << n << " " << algo.name << " trial " << (t + 1)
-                        << ": sorted=" << (ok_sort ? "True" : "False")
-                        << ", integrity=" << (ok_int ? "True" : "False") << "\n";
-                    if (!ok) {
-                        all_verified = false;
-                        std::cerr << "ERROR: Verification failed for " << rep.id << " "
-                                  << algo.name << " at n=" << n << "!\n";
-                        std::exit(1);
-                    }
-                }
-
-                if (dnf) {
-                    results[rep.id][n][algo.name] = {"DNF", extra_bytes, algo.stable, false};
-                    log << rep.id << " n=" << n << " " << algo.name << ": DNF\n";
-                    std::cout << "  " << std::left << std::setw(11) << algo.name << " DNF\n";
-                } else {
-                    std::ostringstream ms_ss;
-                    ms_ss << std::fixed << std::setprecision(4) << (total_ms / trials);
-                    results[rep.id][n][algo.name] = {ms_ss.str(), extra_bytes, algo.stable, all_verified};
-                    std::cout << "  " << std::left << std::setw(11) << algo.name
-                              << std::right << std::setw(12) << ms_ss.str() << " ms"
-                              << " | extra=" << std::setw(8) << format_mb(extra_bytes) << " MB"
-                              << " | verified=True\n";
-                }
+                std::string label = rep.id + " n=" + std::to_string(n) + " " + algo.name;
+                results[rep.id][n][algo.name] = run_single_benchmark_cell(
+                    label, inputs, algo, rep.verify_fn, trials, timeout_seconds, log);
                 log.flush();
                 save_csv(out_dir, reports, sizes, results);
             }
@@ -349,7 +495,13 @@ int main(int argc, char* argv[]) {
     }
 
     save_markdown_tables(out_dir, reports, sizes, results);
+
+    if (std::find(sizes.begin(), sizes.end(), 1000000) != sizes.end()) {
+        run_extra_experiments(out_dir, reports, results, seed, trials, timeout_seconds, log);
+    }
+
     std::cout << "\nSaved results to " << out_dir << "/results.csv, "
-              << out_dir << "/tables.md, and " << out_dir << "/verification_log.txt\n";
+              << out_dir << "/tables.md, " << out_dir << "/extra_experiments.md, and "
+              << out_dir << "/verification_log.txt\n";
     return 0;
 }

@@ -17,4 +17,8 @@ constexpr uint32_t DEFAULT_SEED = 2023231U;
 // - fare:      uniform random numbers in [150.00, 5000.00], 2 decimal places
 std::vector<Trip> generate_trips(int n, uint32_t seed = DEFAULT_SEED);
 
+// Custom variant used ONLY for What-If Case 1 (max_city_code = 1000000) and
+// R1 robustness stress testing (max_late_shift = 1000). Keeps main dataset rules untouched.
+std::vector<Trip> generate_trips_custom(int n, uint32_t seed, int max_city_code, int max_late_shift);
+
 #endif

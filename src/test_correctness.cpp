@@ -47,14 +47,9 @@ static void check_r2_stable(const std::vector<Trip>& r1_sorted, const std::strin
 }
 
 static void check_r3(const std::vector<Trip>& base, const std::string& name,
-                     bool is_bucket,
                      void (*fn)(std::vector<Trip>&, ReportKey, Clock::time_point)) {
     std::vector<Trip> copy = base;
-    if (is_bucket) {
-        bucket_sort_fare(copy, NO_LIMIT);
-    } else {
-        fn(copy, ReportKey::FARE, NO_LIMIT);
-    }
+    fn(copy, ReportKey::FARE, NO_LIMIT);
     bool ok_sort = is_sorted_by_fare(copy);
     bool ok_int = verify_record_integrity(base, copy);
     std::cout << "  [R3] " << name << ": sorted=" << (ok_sort ? "PASS" : "FAIL")
@@ -100,19 +95,36 @@ int main() {
         check_r2_stable(r1_sorted, "Heap (unstable)", heap_sort, false);
 
         // R3: Pricing report (fare)
-        check_r3(base, "Bucket   ", true, nullptr);
-        check_r3(base, "Radix    ", false, radix_sort);
-        check_r3(base, "Merge    ", false, merge_sort);
-        check_r3(base, "Quick    ", false, quick_sort);
-        check_r3(base, "Heap     ", false, heap_sort);
-        check_r3(base, "Insertion", false, insertion_sort);
+        check_r3(base, "BucketVec ", bucket_sort_vec);
+        check_r3(base, "BucketFlat", bucket_sort_flat);
+        check_r3(base, "Counting  ", counting_sort);
+        check_r3(base, "Radix     ", radix_sort);
+        check_r3(base, "Merge     ", merge_sort);
+        check_r3(base, "Quick     ", quick_sort);
+        check_r3(base, "Heap      ", heap_sort);
+        check_r3(base, "Insertion ", insertion_sort);
 
         // R4: Audit report (trip_id)
-        check_r4(base, "Radix    ", radix_sort);
-        check_r4(base, "Merge    ", merge_sort);
-        check_r4(base, "Quick    ", quick_sort);
-        check_r4(base, "Heap     ", heap_sort);
-        check_r4(base, "Insertion", insertion_sort);
+        check_r4(base, "BucketVec ", bucket_sort_vec);
+        check_r4(base, "BucketFlat", bucket_sort_flat);
+        check_r4(base, "Radix     ", radix_sort);
+        check_r4(base, "Merge     ", merge_sort);
+        check_r4(base, "Quick     ", quick_sort);
+        check_r4(base, "Heap      ", heap_sort);
+        check_r4(base, "Insertion ", insertion_sort);
+    }
+
+    // What-If Case 1 stability test (city_code in 1..1,000,000)
+    {
+        std::vector<Trip> wi = generate_trips_custom(10000, DEFAULT_SEED, 1000000, 100);
+        insertion_sort(wi, ReportKey::TIMESTAMP, NO_LIMIT);
+        std::vector<Trip> wi_c = wi;
+        counting_sort_range(wi_c, ReportKey::CITY_CODE, 1, 1000000, NO_LIMIT);
+        assert(is_sorted_by_city_then_timestamp(wi_c) && verify_record_integrity(wi, wi_c));
+        std::vector<Trip> wi_r = wi;
+        radix_sort(wi_r, ReportKey::CITY_CODE, NO_LIMIT);
+        assert(is_sorted_by_city_then_timestamp(wi_r) && verify_record_integrity(wi, wi_r));
+        std::cout << "=== What-If Case 1 (city_code 1..1M) stability & integrity: PASS ===\n";
     }
 
     std::cout << "\nALL CORRECTNESS, INTEGRITY, AND STABILITY TESTS PASSED!\n";

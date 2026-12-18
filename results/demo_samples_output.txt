@@ -83,7 +83,7 @@ R2 Output (n = 10000)
     [9999] Trip{id=6491211178, ts=86313, city=50, fare=2589.24}
 
 ============================================================================
-R3: PRICING REPORT (sorted by fare via LSD Radix Sort on paisas)
+R3: PRICING REPORT (sorted by fare via Counting Sort on paisas)
   is_sorted_by_fare = True | integrity = True
 
 R3 Output (n = 10000)
@@ -111,7 +111,7 @@ R3 Output (n = 10000)
     [9999] Trip{id=7041986031, ts=69150, city=20, fare=4999.33}
 
 ============================================================================
-R4: AUDIT REPORT (sorted by trip_id via LSD Radix Sort)
+R4: AUDIT REPORT (sorted by trip_id via Flat-Array Bucket Sort)
   is_sorted_by_trip_id = True | integrity = True
 
 R4 Output (n = 10000)

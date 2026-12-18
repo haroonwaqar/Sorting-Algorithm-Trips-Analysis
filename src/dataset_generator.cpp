@@ -4,7 +4,7 @@
 #include <random>
 #include <unordered_set>
 
-std::vector<Trip> generate_trips(int n, uint32_t seed) {
+std::vector<Trip> generate_trips_custom(int n, uint32_t seed, int max_city_code, int max_late_shift) {
     std::vector<Trip> trips(n);
     if (n <= 0) return trips;
 
@@ -12,7 +12,7 @@ std::vector<Trip> generate_trips(int n, uint32_t seed) {
 
     std::uniform_int_distribution<int64_t> id_dist(1000000000LL, 9999999999LL);
     std::uniform_int_distribution<int> ts_dist(0, 86399);
-    std::uniform_int_distribution<int> city_dist(1, 50);
+    std::uniform_int_distribution<int> city_dist(1, max_city_code);
     // 150.00 to 5000.00 in 0.01 PKR steps -> [15000, 500000] paisas
     std::uniform_int_distribution<int> fare_paisas_dist(15000, 500000);
 
@@ -42,11 +42,11 @@ std::vector<Trip> generate_trips(int n, uint32_t seed) {
         trips[i].fare = fare_paisas_dist(rng) / 100.0;
     }
 
-    // 3) Perturb ~1% of records by moving each chosen record up to 100 positions
+    // 3) Perturb ~1% of records by moving each chosen record up to max_late_shift positions
     //    (moving the entire Trip struct preserves all 4 fields together).
     int num_moves = std::max(1, n / 100);
     std::uniform_int_distribution<int> index_dist(0, n - 1);
-    std::uniform_int_distribution<int> step_dist(1, 100);
+    std::uniform_int_distribution<int> step_dist(1, max_late_shift);
     std::uniform_int_distribution<int> dir_dist(0, 1);
 
     for (int m = 0; m < num_moves; ++m) {
@@ -71,4 +71,8 @@ std::vector<Trip> generate_trips(int n, uint32_t seed) {
     }
 
     return trips;
+}
+
+std::vector<Trip> generate_trips(int n, uint32_t seed) {
+    return generate_trips_custom(n, seed, 50, 100);
 }
